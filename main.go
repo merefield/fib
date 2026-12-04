@@ -15,14 +15,37 @@ func main() {
 
 func run(args []string, stdout, stderr io.Writer) int {
 	var first int64
-	if len(args) > 0 && (args[0] == "-l" || args[0] == "--lucas") {
-		first = 2
+	var newline, comma bool
+options:
+	for len(args) > 0 {
+		switch args[0] {
+		case "-l", "--lucas":
+			first = 2
+		case "--newline":
+			newline = true
+		case "--comma":
+			comma = true
+		default:
+			break options
+		}
 		args = args[1:]
 	}
 
 	if len(args) != 1 {
-		fmt.Fprintln(stderr, "usage: fib [-l|--lucas] <count>")
+		fmt.Fprintln(stderr, "usage: fib [-l|--lucas] [--newline|--comma] <count>")
 		return 1
+	}
+
+	if newline && comma {
+		fmt.Fprintln(stderr, "--newline and --comma cannot be used together")
+		return 1
+	}
+
+	separator := byte(' ')
+	if newline {
+		separator = '\n'
+	} else if comma {
+		separator = ','
 	}
 
 	count, err := strconv.Atoi(args[0])
@@ -31,7 +54,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	if err := writeSequence(stdout, count, first, 1); err != nil {
+	if err := writeSequence(stdout, count, first, 1, separator); err != nil {
 		fmt.Fprintf(stderr, "failed to write output: %v\n", err)
 		return 1
 	}
@@ -39,7 +62,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func writeSequence(w io.Writer, count int, first, second int64) error {
+func writeSequence(w io.Writer, count int, first, second int64, separator byte) error {
 	buffered := bufio.NewWriter(w)
 
 	a := big.NewInt(first)
@@ -48,7 +71,7 @@ func writeSequence(w io.Writer, count int, first, second int64) error {
 
 	for i := 0; i < count; i++ {
 		if i > 0 {
-			if _, err := buffered.WriteString(" "); err != nil {
+			if err := buffered.WriteByte(separator); err != nil {
 				return err
 			}
 		}
