@@ -44,6 +44,47 @@ func TestRunPrintsLucasSequence(t *testing.T) {
 	}
 }
 
+func TestRunOutputSeparators(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{name: "newline", args: []string{"--newline", "5"}, want: "0\n1\n1\n2\n3\n"},
+		{name: "comma", args: []string{"--comma", "5"}, want: "0,1,1,2,3\n"},
+		{name: "Lucas with commas", args: []string{"-l", "--comma", "5"}, want: "2,1,3,4,7\n"},
+		{name: "Lucas with newlines", args: []string{"--newline", "--lucas", "3"}, want: "2\n1\n3\n"},
+		{name: "zero terms", args: []string{"--newline", "0"}, want: "\n"},
+		{name: "one term", args: []string{"--comma", "1"}, want: "0\n"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			if code := run(tt.args, &stdout, &stderr); code != 0 || stderr.Len() != 0 {
+				t.Fatalf("exit code = %d, stderr = %q", code, stderr.String())
+			}
+			if stdout.String() != tt.want {
+				t.Fatalf("stdout = %q, want %q", stdout.String(), tt.want)
+			}
+		})
+	}
+}
+
+func TestRunRejectsConflictingSeparators(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"--newline", "--comma", "5"}, &stdout, &stderr); code != 1 {
+		t.Fatalf("exit code = %d, want 1", code)
+	}
+	if stdout.Len() != 0 {
+		t.Fatalf("expected no stdout output, got %q", stdout.String())
+	}
+	const want = "--newline and --comma cannot be used together\n"
+	if stderr.String() != want {
+		t.Fatalf("stderr = %q, want %q", stderr.String(), want)
+	}
+}
+
 func TestRunPrintsLargeNumbers(t *testing.T) {
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer
@@ -64,7 +105,7 @@ func TestRunPrintsLargeNumbers(t *testing.T) {
 }
 
 func TestRunUsageError(t *testing.T) {
-	for _, args := range [][]string{nil, {"-l"}, {"--lucas"}} {
+	for _, args := range [][]string{nil, {"-l"}, {"--lucas"}, {"--newline"}, {"--comma"}} {
 		var stdout, stderr bytes.Buffer
 
 		if code := run(args, &stdout, &stderr); code != 1 {
@@ -74,7 +115,7 @@ func TestRunUsageError(t *testing.T) {
 			t.Errorf("run(%q): expected no stdout output, got %q", args, stdout.String())
 		}
 
-		const want = "usage: fib [-l|--lucas] <count>\n"
+		const want = "usage: fib [-l|--lucas] [--newline|--comma] <count>\n"
 		if stderr.String() != want {
 			t.Errorf("run(%q): stderr = %q, want %q", args, stderr.String(), want)
 		}
@@ -136,7 +177,7 @@ func TestWriteSequence(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var got bytes.Buffer
 
-			if err := writeSequence(&got, tt.count, 0, 1); err != nil {
+			if err := writeSequence(&got, tt.count, 0, 1, ' '); err != nil {
 				t.Fatalf("writeSequence returned error: %v", err)
 			}
 
